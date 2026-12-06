@@ -1,17 +1,45 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ draft.subject }}</title></head>
-<body style="margin:0;padding:0;background:{{ background }};color:#20242c;font-family:Arial,Helvetica,sans-serif">
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><title>{{ draft.subject }}</title>
+<style>
+table{border-collapse:collapse}img{border:0;outline:0;max-width:100%;height:auto}.email-rich p{margin:0 0 12px}.email-rich a{color:inherit}
+@media screen and (max-width:600px){
+.email-container,.em-narrow-table{width:100%!important;max-width:600px!important;min-width:0!important}
+.em-mob-width-100perc{width:100%!important;max-width:100%!important;min-width:0!important}
+.em-mob-wrap{display:block!important;width:100%!important}.em-mob-padding_right-20{padding-right:20px!important}.em-mob-padding_left-20{padding-left:20px!important}
+.em-mob-font_size-28px{font-size:28px!important}.em-mob-line_height-33px{line-height:33px!important}
+.email-title{font-size:28px!important;line-height:33px!important}.em-mob-hide{display:none!important}.em-desk-hide{display:table!important}.em-mob-table_align-left{margin-left:0!important;margin-right:auto!important}
+.em-show-td-desktop{display:none!important}.em-show-td-mobile{display:table-cell!important}
+.em-mob-text_align-left{text-align:left!important}.em-mob-text_align-right{text-align:right!important}
+.em-mob-height-0px{height:0!important;line-height:0!important}.em-mob-border_radius_all-5{border-radius:5px!important}
+{% for side in ['top','right','bottom','left'] %}{% for size in [0,3,5,10,15,20,25,30,35] %}.em-mob-padding_{{ side }}-{{ size }}{padding-{{ side }}:{{ size }}px!important}{% endfor %}{% endfor %}
+}
+@media screen and (min-width:601px){.em-desk-hide,.em-show-td-mobile{display:none!important}.em-show-td-desktop{display:table-cell!important}}
+</style></head>
+<body style="margin:0;padding:0;background:{{ theme.background }};color:{{ theme.text }};font-family:-apple-system,'Segoe UI','Helvetica Neue',Helvetica,Roboto,Arial,sans-serif">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">{{ draft.preheader }}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{{ background }}"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff">
-<tr><td style="padding:24px 28px;border-top:5px solid {{ accent }};font-size:14px;font-weight:bold;color:{{ accent }}">{{ draft.brand }}</td></tr>
-{% for block in blocks %}
-<tr><td style="padding:10px 28px 18px;font-size:16px;line-height:1.6;overflow-wrap:anywhere;{% if block.type == 'footer' %}color:#666d78;font-size:12px;{% endif %}">
-{% if block.type == 'heading' %}<h1 style="margin:0;font-size:28px;line-height:1.25;color:{{ accent }}">{{ block.html | safe }}</h1>
-{% elif block.type == 'list' %}<ul style="margin:0;padding-left:22px">{% for item in block['items'] %}<li style="padding:3px 0">{{ item | safe }}</li>{% endfor %}</ul>
-{% elif block.type == 'cta' %}<div style="padding:16px 20px;background:{{ accent }};color:#ffffff;font-weight:bold">{{ block.html | safe }}</div>
-{% else %}{{ block.html | safe }}{% endif %}
-</td></tr>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{{ theme.background }}"><tr><td align="center" style="padding:20px 0">
+<table role="presentation" class="email-container" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff">
+{% if not design %}<tr><td style="padding:24px 25px;border-top:5px solid {{ theme.accent }};font-size:14px;font-weight:bold;color:{{ theme.accent }}">{{ draft.brand }}</td></tr>{% endif %}
+{% for entry in blocks %}{% set b = entry.block %}
+{% if entry.type == 'layout' %}<tr><td style="padding:0">{{ entry.layout | safe }}</td></tr>
+{% elif entry.type == 'spacer' %}<tr><td height="{{ b.height }}" style="height:{{ b.height }}px;line-height:{{ b.height }}px;font-size:1px;background:{{ entry.background }}">&nbsp;</td></tr>
+{% else %}
+<tr><td align="{{ b.style.align }}" bgcolor="{{ entry.background }}" {% if b.background_image_url %}background="{{ b.background_image_url }}"{% endif %} style="padding:{{ b.style.padding_top }}px {{ b.style.padding_x }}px {{ b.style.padding_bottom }}px;background-color:{{ entry.background }};color:{{ entry.color }};font-size:{{ entry.font_size }}px;line-height:{{ entry.line_height }}px;text-align:{{ b.style.align }};overflow-wrap:anywhere">
+{% if entry.type == 'heading' %}
+<div {% if b.style.heading_level == 'title' %}class="email-title"{% endif %} style="font-size:{{ entry.font_size }}px;line-height:{{ entry.line_height }}px;font-weight:400;{% if entry.ruled_heading %}border-top:2px solid {{ entry.color }};border-bottom:2px solid {{ entry.color }};padding:10px 0;{% endif %}">{{ entry.html | safe }}</div>
+{% elif entry.type in ['image','banner'] %}
+{% if b.image_url %}{% if b.link_url %}<a href="{{ b.link_url }}" target="_blank">{% endif %}<img src="{{ b.image_url }}" alt="{{ b.image_alt }}" width="{{ b.image_width }}" border="0" style="display:block;width:100%;max-width:{{ b.image_width }}px;height:auto;margin:{% if b.style.align == 'center' %}0 auto{% elif b.style.align == 'right' %}0 0 0 auto{% else %}0{% endif %}">{% if b.link_url %}</a>{% endif %}{% else %}<div style="padding:35px 20px;border:1px dashed #888888;color:#888888">Добавьте изображение</div>{% endif %}
+{% if b.text %}<div style="margin-top:10px">{{ entry.html | safe }}</div>{% endif %}
+{% elif entry.type in ['button','cta'] %}
+<table role="presentation" cellpadding="0" cellspacing="0" width="{{ b.style.button_width }}" style="width:{{ b.style.button_width }}px;max-width:100%;{% if b.style.align == 'center' %}margin:0 auto{% endif %}"><tr><td align="center" bgcolor="{{ entry.button_background }}" style="background:{{ entry.button_background }};border-radius:{{ b.style.button_radius }}px">
+{% if entry.button_url %}<a href="{{ entry.button_url }}" target="_blank" style="display:block;padding:15px 18px;font-size:16px;line-height:19px;font-weight:700;color:{{ entry.button_color }};text-decoration:none;border-radius:{{ b.style.button_radius }}px">{{ entry.button_label }}</a>
+{% else %}<span style="display:block;padding:15px 18px;font-size:16px;line-height:19px;font-weight:700;color:{{ entry.button_color }}">{{ entry.button_label }}</span>{% endif %}
+</td></tr></table>
+{% elif entry.type == 'divider' %}<div style="border-top:2px solid {{ entry.color }};font-size:0;line-height:0">&nbsp;</div>
+{% elif entry.type == 'social' %}<table role="presentation" cellpadding="0" cellspacing="0" style="{% if b.style.align == 'center' %}margin:0 auto{% endif %}"><tr>{% for link in b.social_links %}<td style="padding:0 12px 0 0"><a href="{{ link.url }}" style="color:{{ entry.color }};font-size:14px">{% if link.image_url %}<img src="{{ link.image_url }}" alt="{{ link.label }}" width="40" style="display:block;width:40px;height:auto">{% else %}{{ link.label }}{% endif %}</a></td>{% endfor %}</tr></table>
+{% elif entry.type == 'list' and entry['items'] is not none %}{{ entry.lead | safe }}<ul style="margin:0;padding-left:22px">{% for item in entry['items'] %}<li style="padding:3px 0">{{ item | safe }}</li>{% endfor %}</ul>
+{% else %}<div class="email-rich">{{ entry.html | safe }}</div>{% endif %}
+</td></tr>{% endif %}
 {% endfor %}
-{% if draft.unsubscribe_url %}<tr><td style="padding:24px 28px;font-size:12px;color:#666d78;border-top:1px solid #e7e9ed"><a href="{{ draft.unsubscribe_url }}" style="color:#666d78">Отписаться от рассылки</a></td></tr>{% endif %}
+{% if draft.unsubscribe_url %}<tr><td bgcolor="{% if design %}#000001{% else %}#ffffff{% endif %}" style="padding:22px 25px;font-size:12px;line-height:18px;color:{% if design %}#fffffe{% else %}#666d78{% endif %}"><a href="{{ draft.unsubscribe_url }}" style="color:inherit;text-decoration:underline">Отписаться от рассылки</a></td></tr>{% endif %}
 </table></td></tr></table></body></html>

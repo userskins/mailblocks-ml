@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 let modelSha = null;
 let reviewWarnings = [];
 let hasDraft = false;
+let draftSourceText = "";
 let selectedTab = "blocks";
 let blockSequence = 0;
 let renderSequence = 0;
@@ -112,19 +113,6 @@ function expandBlock(item, expanded) {
   );
 }
 
-function updateBlockSummary(item) {
-  const select = item.querySelector(".block-type");
-  item.querySelector(".block-title").textContent =
-    select.selectedOptions[0].textContent;
-  item
-    .querySelector(".block-type-icon use")
-    .setAttribute("href", "/static/icons.svg#" + blockIcons[select.value]);
-  const text = item.querySelector(".block-text").value;
-  item.querySelector(".block-excerpt").textContent =
-    text.replace(/\s+/g, " ").trim() || "Добавьте текст блока";
-  item.dataset.type = select.value;
-}
-
 function updateCount() {
   const items = [...$("blocks").children];
   const count = items.length;
@@ -158,69 +146,7 @@ function invalidate() {
 }
 
 function addBlock(block, expanded = false) {
-  const item = $("block-template").content.firstElementChild.cloneNode(true);
-  const number = ++blockSequence;
-  item.querySelector(".block-type").value = block.type;
-  item.querySelector(".block-text").value = block.text;
-  item.dataset.confidence = block.confidence ?? "";
-  item.dataset.sourceIndex = block.source_index ?? "";
-  const confidence = item.querySelector(".confidence");
-  confidence.textContent =
-    block.confidence == null
-      ? "Вручную"
-      : Math.round(block.confidence * 100) + "%";
-  confidence.title =
-    block.confidence == null
-      ? "Блок добавлен вручную"
-      : "Некалиброванная оценка модели";
-  const contentId = "block-content-" + number;
-  item.querySelector(".block-content").id = contentId;
-  item.querySelector(".block-toggle").setAttribute("aria-controls", contentId);
-  item.querySelector(".expand-block").setAttribute("aria-controls", contentId);
-  const type = item.querySelector(".block-type");
-  const text = item.querySelector(".block-text");
-  type.id = "block-type-" + number;
-  text.id = "block-text-" + number;
-  item.querySelector(".block-type-label").htmlFor = type.id;
-  item.querySelector(".block-text-label").htmlFor = text.id;
-  const toggle = () =>
-    expandBlock(item, !item.classList.contains("is-expanded"));
-  item.querySelector(".block-toggle").onclick = toggle;
-  item.querySelector(".expand-block").onclick = toggle;
-  item.querySelector(".remove").onclick = () => {
-    if ($("blocks").children.length === 1) {
-      return message(["В письме должен остаться хотя бы один блок."]);
-    }
-    item.remove();
-    updateCount();
-    invalidate();
-  };
-  item.querySelector(".up").onclick = () => {
-    if (item.previousElementSibling) {
-      item.previousElementSibling.before(item);
-      updateCount();
-      invalidate();
-    }
-  };
-  item.querySelector(".down").onclick = () => {
-    if (item.nextElementSibling) {
-      item.nextElementSibling.after(item);
-      updateCount();
-      invalidate();
-    }
-  };
-  item.addEventListener("input", () => {
-    item.dataset.confidence = "";
-    confidence.textContent = "Изменён";
-    confidence.title = "Тип или текст изменены вручную";
-    updateBlockSummary(item);
-    invalidate();
-  });
-  updateBlockSummary(item);
-  expandBlock(item, expanded);
-  $("blocks").append(item);
-  updateCount();
-  return item;
+  return blockEditor.add(block, expanded);
 }
 
 function getDraft() {
@@ -228,18 +154,9 @@ function getDraft() {
     subject: $("subject").value,
     preheader: $("preheader").value,
     brand: $("brand").value,
-    theme: $("theme").value,
     unsubscribe_url: $("unsubscribe").value || null,
-    blocks: [...$("blocks").children].map((item) => ({
-      type: item.querySelector(".block-type").value,
-      text: item.querySelector(".block-text").value,
-      confidence:
-        item.dataset.confidence === "" ? null : Number(item.dataset.confidence),
-      source_index:
-        item.dataset.sourceIndex === ""
-          ? null
-          : Number(item.dataset.sourceIndex),
-    })),
+    blocks: blockEditor.blocks(),
+    source_text: draftSourceText,
   };
 }
 
@@ -323,14 +240,29 @@ $("file").onchange = () =>
     const file = $("file").files[0];
     if (!file) return;
     try {
-      if (file.size > 100000)
-        throw new Error("Файл слишком большой; максимум 100 КБ.");
+      if (file.size > 16000000) throw new Error("Файл слишком большой.");
       const text = await file.text();
-      if (text.length > 20000)
-        throw new Error("Допускается до 20 000 символов.");
-      $("source").value = text;
-      updateSourceCount();
-      toast("Исходный текст загружен");
+      if (/\.json$/i.test(file.name)) {
+        const parsed = JSON.parse(text);
+        const result = await api("/api/import-draft", parsed.draft || parsed);
+        await loadDraft(result);
+      } else if (
+        /^\s*(?:<!doctype|<html|<table|<body)/i.test(text) ||
+        /\.html?$/i.test(file.name)
+      ) {
+        if (text.length > 1500000) throw new Error("HTML больше 1,5 МБ.");
+        await loadDraft(
+          await api("/api/import-html", {
+            html: text,
+          }),
+        );
+      } else {
+        if (text.length > 20000)
+          throw new Error("Допускается до 20 000 символов исходного текста.");
+        $("source").value = text;
+        updateSourceCount();
+        toast("Исходный текст загружен");
+      }
     } finally {
       $("file").value = "";
     }
@@ -348,9 +280,9 @@ $("compose").onclick = () =>
       const result = await api("/api/compose", {
         source: $("source").value,
         brand: $("brand").value,
-        theme: $("theme").value,
       });
       modelSha = result.model_sha256;
+      draftSourceText = result.draft.source_text || $("source").value;
       reviewWarnings = result.warnings.filter(
         (text) => !text.startsWith("Ссылка отписки"),
       );
@@ -378,17 +310,7 @@ $("compose").onclick = () =>
     }
   });
 
-$("add").onclick = () => {
-  if ($("blocks").children.length >= 100)
-    return message(["Максимум 100 блоков."]);
-  const item = addBlock(
-    { type: "details", text: "Новый текстовый блок" },
-    true,
-  );
-  invalidate();
-  item.querySelector(".block-text").focus();
-  item.querySelector(".block-text").select();
-};
+$("add").onclick = () => openLibrary();
 $("editor").addEventListener("input", invalidate);
 $("tab-blocks").onclick = () => guarded(() => showTab("blocks"));
 $("tab-preview").onclick = () => guarded(() => showTab("preview"));
@@ -495,3 +417,241 @@ fetch("/health")
     $("status").textContent = "Сервис недоступен";
     document.querySelector(".model-health").dataset.state = "error";
   });
+
+const blockEditor = new MailBlocksEditor({
+  change: invalidate,
+  count: updateCount,
+  expand: expandBlock,
+  message,
+  toast,
+  labels: () =>
+    [...$("block-template").content.querySelectorAll(".block-type option")].map(
+      (o) => [o.value, o.textContent],
+    ),
+  insert: openLibrary,
+});
+let insertAfter = null;
+let catalogEntries = [];
+let chosenCatalogId = null;
+let catalogPreviewSequence = 0;
+function openLibrary(item = null) {
+  insertAfter = item;
+  $("insert-location").textContent = item
+    ? "После выбранного блока"
+    : "В конец письма";
+  $("library-dialog").showModal();
+}
+function newBlock() {
+  return {
+    type: "heading",
+    text: "Заголовок письма",
+    confidence: null,
+    source_index: null,
+    style: {
+      heading_level: "title",
+      align: "left",
+      padding_top: 25,
+      padding_bottom: 0,
+      padding_x: 25,
+    },
+  };
+}
+async function loadDraft(result) {
+  clearTimeout(renderTimer);
+  ++renderSequence;
+  modelSha = result.model_sha256 || null;
+  reviewWarnings = (result.warnings || []).filter(
+    (t) => !t.startsWith("Ссылка отписки"),
+  );
+  const d = result.draft;
+  draftSourceText = d.source_text || "";
+  if (draftSourceText) {
+    $("source").value = draftSourceText;
+    updateSourceCount();
+  }
+  $("blocks").replaceChildren();
+  d.blocks.forEach((b, i) => addBlock(b, i === 0));
+  $("subject").value = d.subject;
+  $("preheader").value = d.preheader || "";
+  $("brand").value = d.brand;
+  $("unsubscribe").value = d.unsubscribe_url || "";
+  $("empty").hidden = true;
+  $("editor").hidden = false;
+  $("exports").hidden = false;
+  $("tab-preview").disabled = false;
+  $("nav-preview").disabled = false;
+  hasDraft = true;
+  lastSignature = null;
+  $("draft-status").textContent = "Черновик";
+  await showTab("blocks");
+  await renderPreview();
+  blockEditor.refresh();
+}
+$("close-library").onclick = () => $("library-dialog").close();
+$("library-dialog").addEventListener("click", (event) => {
+  if (event.target === $("library-dialog")) $("library-dialog").close();
+});
+$("new-draft").onclick = () =>
+  guarded(() =>
+    loadDraft({
+      draft: {
+        subject: "Новая рассылка",
+        preheader: "",
+        brand: $("brand").value,
+        blocks: [newBlock("heading")],
+      },
+      warnings: [],
+    }),
+  );
+$("reference").onclick = () =>
+  guarded(async () => {
+    $("reference").disabled = true;
+    try {
+      const response = await fetch("/api/reference");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail);
+      await loadDraft(data);
+      await showTab("preview");
+    } finally {
+      $("reference").disabled = false;
+    }
+  });
+$("import-email").onclick = () => $("file").click();
+for (const kind of ["zip", "eml"]) {
+  $(kind).onclick = () =>
+    guarded(async () => {
+      await renderPreview();
+      const response = await fetch("/api/export/" + kind, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(getDraft()),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(
+          typeof error.detail === "string"
+            ? error.detail
+            : "Проверьте поля письма",
+        );
+      }
+      download(
+        await response.blob(),
+        "newsletter." + kind,
+        kind === "zip" ? "application/zip" : "message/rfc822",
+      );
+    });
+}
+
+function catalogElement(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+function drawCatalog() {
+  const search = $("catalog-search").value.toLocaleLowerCase("ru");
+  const category = $("catalog-category").value;
+  $("dialog-library").replaceChildren();
+  const matches = catalogEntries.filter(
+    (e) =>
+      (!category || e.category === category) &&
+      (!search ||
+        (e.name + " " + e.category).toLocaleLowerCase("ru").includes(search)),
+  );
+  for (const entry of matches) {
+    const row = catalogElement("button", "catalog-entry");
+    row.classList.toggle("selected", entry.id === chosenCatalogId);
+    row.dataset.catalogId = entry.id;
+    const number = catalogElement(
+      "span",
+      "catalog-number",
+      String(entry.order).padStart(2, "0"),
+    );
+    const copy = catalogElement("span", "catalog-entry-copy");
+    copy.append(
+      catalogElement("strong", "", entry.name),
+      catalogElement("small", "", entry.category),
+    );
+    row.append(number, copy);
+    row.onclick = () => guarded(() => selectCatalog(entry));
+    $("dialog-library").append(row);
+  }
+  if (!matches.length)
+    $("dialog-library").append(
+      catalogElement("p", "field-help", "Блоки не найдены."),
+    );
+}
+async function selectCatalog(entry) {
+  chosenCatalogId = entry.id;
+  drawCatalog();
+  $("catalog-title").textContent = entry.name;
+  $("insert-catalog").disabled = true;
+  const sequence = ++catalogPreviewSequence;
+  const result = await api("/api/render", {
+    subject: entry.name,
+    brand: "Школа дизайна НИУ ВШЭ",
+    blocks: [entry.block],
+  });
+  if (sequence !== catalogPreviewSequence) return;
+  $("catalog-frame").srcdoc = result.html;
+  $("insert-catalog").disabled = false;
+}
+$("catalog-search").oninput = drawCatalog;
+$("catalog-category").onchange = drawCatalog;
+$("open-catalog").onclick = () => openLibrary();
+$("insert-catalog").onclick = () =>
+  guarded(async () => {
+    const entry = catalogEntries.find((e) => e.id === chosenCatalogId);
+    if (!entry) return;
+    const after = insertAfter;
+    $("library-dialog").close();
+    const block = structuredClone(entry.block);
+    if (!hasDraft)
+      await loadDraft({
+        draft: {
+          subject: "Новая рассылка",
+          preheader: "",
+          brand: "Школа дизайна НИУ ВШЭ",
+          blocks: [block],
+        },
+        warnings: [],
+      });
+    else {
+      if ($("blocks").children.length >= 150)
+        throw new Error("Максимум 150 блоков.");
+      const item = addBlock(block, true);
+      if (after?.isConnected) after.after(item);
+      else if (entry.category === "Шапки") $("blocks").prepend(item);
+      updateCount();
+      invalidate();
+      await showTab("blocks");
+      item.scrollIntoView({ block: "start" });
+    }
+  });
+fetch("/api/catalog")
+  .then((r) => r.json())
+  .then((data) => {
+    if (!Array.isArray(data.entries)) throw new Error("Каталог недоступен");
+    catalogEntries = data.entries;
+    $("catalog-count").textContent = String(data.count);
+    const categories = [...new Set(catalogEntries.map((e) => e.category))];
+    for (const category of categories) {
+      $("catalog-category").append(new Option(category, category));
+      const button = catalogElement(
+        "button",
+        "library-item",
+        category +
+          " · " +
+          catalogEntries.filter((e) => e.category === category).length,
+      );
+      button.onclick = () => {
+        $("catalog-category").value = category;
+        $("catalog-search").value = "";
+        drawCatalog();
+        openLibrary();
+      };
+      $("block-library").append(button);
+    }
+    drawCatalog();
+  })
+  .catch((error) => message([error.message], "error"));

@@ -120,7 +120,7 @@
           ]
         ]
       },
-      "fit_seconds": 0.009903700003633276,
+      "fit_seconds": 0.009250300005078316,
       "parameters": {
         "tfidf__analyzer": "word",
         "tfidf__binary": "False",
@@ -254,7 +254,7 @@
           ]
         ]
       },
-      "fit_seconds": 0.016826099992613308,
+      "fit_seconds": 0.016753600008087233,
       "parameters": {
         "tfidf__analyzer": "word",
         "tfidf__binary": "False",
@@ -399,7 +399,7 @@
           ]
         ]
       },
-      "fit_seconds": 0.06743750000896398,
+      "fit_seconds": 0.03182129999913741,
       "parameters": {
         "tfidf__analyzer": "char",
         "tfidf__binary": "False",
@@ -1008,8 +1008,8 @@
     "unit": "ms",
     "batch_size": 1,
     "repeats": 50,
-    "median": 0.4500499999267049,
-    "p95": 0.6267350006964988,
+    "median": 0.42645000212360173,
+    "p95": 0.4713499969511758,
     "scope": "predict_proba, one test paragraph, warm CPU; excludes HTTP"
   },
   "artifact_bytes": 79867,

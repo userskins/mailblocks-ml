@@ -12,9 +12,8 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("--output", type=Path, default=Path("outputs/demo"))
     parser.add_argument("--model", type=Path, default=Path("models/block_classifier.joblib"))
-    parser.add_argument("--theme", choices=["university", "editorial"], default="university")
     args = parser.parse_args()
-    request = ComposeRequest(source=args.source.read_text(encoding="utf-8-sig"), theme=args.theme)
+    request = ComposeRequest(source=args.source.read_text(encoding="utf-8-sig"))
     response = Predictor(args.model).compose(request)
     from mailblocks.schemas import Draft
 

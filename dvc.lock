@@ -21,16 +21,16 @@ stages:
       size: 139581
     - path: src/mailblocks/schemas.py
       hash: md5
-      md5: 61a63542af0fcc4b6b5a8e9deebc9d19
-      size: 2187
+      md5: 5d97a6b4e520cbcbaa27ddf1dcf52153
+      size: 6329
     - path: src/mailblocks/train.py
       hash: md5
       md5: 4226047556472a3b15a081eb10922e5b
       size: 9546
     - path: uv.lock
       hash: md5
-      md5: 26bff08ca1e19368fe9ff189984188a9
-      size: 864879
+      md5: 795f1e95a391d7e3530ee106f5f790b0
+      size: 876677
     params:
       params.json:
         train.seed: 42
@@ -45,5 +45,5 @@ stages:
       size: 436
     - path: reports/metrics.json
       hash: md5
-      md5: 733b0ba16ab07c678d2759954baeb960
-      size: 26295
+      md5: b627fbbf4ca7d5ca3ad11c8f5f176fe1
+      size: 26296
