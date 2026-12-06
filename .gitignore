@@ -10,6 +10,8 @@ mlruns/
 mlartifacts/
 *.db
 outputs/
+build/
+dist/
 data/private/
 .dvc/cache/
 .dvc/tmp/

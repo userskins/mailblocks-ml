@@ -1,15 +1,110 @@
+{% macro icon(name, extra='') -%}
+<svg class="icon {{ extra }}" width="20" height="20" aria-hidden="true" focusable="false"><use href="/static/icons.svg#{{ name }}"></use></svg>
+{%- endmacro %}
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MailBlocks ML — редактор рассылок</title><link rel="stylesheet" href="/static/app.css"><script src="/static/app.js" defer></script></head>
-<body><header><a href="/" class="wordmark">mailblocks<span> / ML</span></a><span id="status" role="status">Проверяем модель…</span></header>
-<main><div class="intro"><div><p class="eyebrow">Из исходного текста — в письмо</p><h1>Соберите рассылку<br>по смысловым блокам.</h1></div><p class="description">Добавьте текст с абзацами. Модель предложит структуру; вы сможете изменить каждый блок и сохранить письмо.</p></div>
-<section class="workspace"><div class="input-panel"><div class="section-title"><h2>01 / Исходный текст</h2><button id="example" class="quiet">Загрузить пример</button></div>
-<label for="source">Разделяйте заголовок, описание, список и ссылку пустыми строками.</label><textarea id="source" rows="16" maxlength="20000" placeholder="Заголовок письма&#10;&#10;Вступление и описание события…"></textarea><div class="source-actions"><label class="upload">Открыть .txt<input id="file" type="file" accept=".txt,text/plain"></label><span id="count">0 / 20 000</span></div>
-<button id="compose" class="primary">Определить блоки <span>→</span></button><div id="messages" class="messages" role="status" aria-live="polite"></div>
-<details><summary>Как работает модель</summary><p>Модель обучена в этом проекте на учебных синтетических примерах. Она классифицирует абзацы, а шаблон оформляет письмо. Факты и предложения модель не дописывает. Оценка уверенности не является гарантией правильности.</p><a href="/docs" target="_blank" rel="noopener">Документация API ↗</a></details></div>
-<div class="editor-panel"><div class="section-title"><h2>02 / Структура письма</h2><span id="block-count">Нет блоков</span></div><div id="empty">Здесь появятся блоки письма.<br><small>Проверьте типы и текст перед экспортом.</small></div>
-<div id="editor" hidden><div class="metadata"><label>Тема<input id="subject" maxlength="200"></label><label>Прехедер<input id="preheader" maxlength="300"></label><div class="two"><label>Отправитель / бренд<input id="brand" value="Редакция" maxlength="100"></label><label>Оформление<select id="theme"><option value="university">Университет</option><option value="editorial">Редакционное</option></select></label></div><label>Ссылка отписки<input id="unsubscribe" type="url" placeholder="https://…"></label></div>
-<div id="blocks"></div><button id="add" class="quiet">+ Добавить текстовый блок</button><div class="export-actions"><button id="preview" class="primary">Обновить предпросмотр</button><button id="html">Скачать HTML</button><button id="json">Скачать JSON</button><button id="text">Скачать TXT</button></div></div></div></section>
-<section id="preview-section" hidden><div class="section-title"><h2>03 / Предпросмотр письма</h2><span>Перед использованием проверьте письмо в вашем почтовом сервисе</span></div><iframe id="frame" title="Предпросмотр письма" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe></section>
-</main><footer>Учебный проект по разработке и внедрению моделей машинного обучения. <a href="/docs">API</a></footer>
-<template id="block-template"><article class="block"><div class="block-bar"><label>Тип блока<select class="block-type">{% for key, name in labels.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select></label><small class="confidence"></small><div class="block-actions"><button class="up" aria-label="Переместить выше">↑</button><button class="down" aria-label="Переместить ниже">↓</button><button class="remove" aria-label="Удалить блок">×</button></div></div><label class="sr-only">Текст блока</label><textarea class="block-text" rows="3" maxlength="20000"></textarea></article></template>
-</body></html>
+<html lang="ru" data-color-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>MailBlocks ML · Редактор рассылок</title>
+  <script>try { const mode = localStorage.getItem('mailblocks-color-mode'); if (mode === 'light' || mode === 'dark') document.documentElement.dataset.colorMode = mode; } catch {}</script>
+  <link rel="preload" href="/static/fonts/GolosText.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Перейти к редактору</a>
+  <aside class="sidebar" aria-label="Рабочее пространство">
+    <a class="wordmark" href="/">{{ icon('squares-four', 'brand-symbol') }}<span>mailblocks<span class="brand-suffix"> / ML</span></span></a>
+    <div class="sidebar-group">
+      <p class="sidebar-label">Рабочее пространство</p>
+      <nav class="navigation" aria-label="Навигация">
+        <a id="nav-editor" class="nav-item active" href="#workspace" aria-current="page" title="Редактор">{{ icon('file-text') }}<span>Редактор</span><span class="nav-current-mark" aria-hidden="true"></span></a>
+        <button id="nav-preview" class="nav-item" disabled title="Предпросмотр">{{ icon('eye') }}<span>Предпросмотр</span></button>
+      </nav>
+    </div>
+    <div class="sidebar-group sidebar-resources">
+      <p class="sidebar-label">О проекте</p>
+      <a class="nav-item" href="/docs" target="_blank" rel="noopener" title="Документация API">{{ icon('book-open') }}<span>Документация API</span>{{ icon('arrow-square-out', 'external-icon') }}</a>
+      <a class="nav-item" href="https://github.com/userskins/mailblocks-ml" target="_blank" rel="noopener" title="Код проекта">{{ icon('code') }}<span>Код проекта</span>{{ icon('arrow-square-out', 'external-icon') }}</a>
+    </div>
+    <div class="sidebar-bottom">
+      <div class="model-health" data-state="loading"><span class="status-dot" aria-hidden="true"></span><span id="status" role="status">Проверяем модель…</span></div>
+      <p class="local-note">Текст обрабатывается локально</p>
+      <a class="project-note" href="https://github.com/userskins/mailblocks-ml/blob/main/docs/defense.md" target="_blank" rel="noopener">Учебный ML-проект {{ icon('arrow-square-out') }}</a>
+    </div>
+  </aside>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="breadcrumb"><span>Рабочее пространство</span><span class="breadcrumb-separator">/</span><span>Редактор</span></div>
+      <div class="topbar-actions"><span class="local-label">Локальный проект</span><button id="color-mode" class="icon-button" aria-label="Включить светлую тему" title="Включить светлую тему">{{ icon('sun') }}</button></div>
+    </header>
+    <main>
+      <div class="page-heading">
+        <div><h1>Редактор рассылки</h1><p>Добавьте текст, проверьте блоки и сохраните готовое письмо.</p></div>
+        <button id="example" class="button secondary">{{ icon('sparkle') }}Загрузить пример</button>
+      </div>
+
+      <section id="workspace" class="workspace" aria-label="Редактор рассылки">
+        <div class="source-column">
+          <section class="panel input-panel" aria-labelledby="source-title">
+            <div class="panel-heading"><div class="panel-title">{{ icon('file-text') }}<h2 id="source-title">Исходный текст</h2></div><span class="format-label">TXT</span></div>
+            <div class="input-panel-body">
+              <label for="source" class="source-description">Отделяйте смысловые блоки пустой строкой.</label>
+              <div class="source-field"><textarea id="source" rows="16" maxlength="20000" placeholder="Заголовок письма&#10;&#10;Приветствие и вступление&#10;&#10;Описание, даты и условия&#10;&#10;Программа или список&#10;&#10;Ссылка и призыв к действию" spellcheck="false"></textarea>
+                <div class="source-actions"><button id="open-file" class="text-button">{{ icon('upload-simple') }}Открыть .txt</button><input id="file" type="file" accept=".txt,text/plain" hidden><span id="count">0 / 20 000</span></div>
+              </div>
+              <button id="compose" class="button primary compose-button">{{ icon('sparkle', 'compose-icon') }}<span id="compose-label">Определить блоки</span>{{ icon('arrow-right', 'compose-arrow') }}</button>
+              <p class="source-footnote">Исходные формулировки и ссылки сохраняются.</p>
+            </div>
+          </section>
+          <div id="messages" class="messages" role="status" aria-live="polite" hidden></div>
+          <details class="model-details"><summary>{{ icon('squares-four') }}Как работает модель{{ icon('caret-down', 'details-chevron') }}</summary><div class="model-details-body"><p>Модель обучена в этом проекте на учебных синтетических примерах. Она определяет роль абзацев, а шаблон оформляет письмо.</p><p>Факты и предложения модель не дописывает. Оценка уверенности не является гарантией правильности.</p><a href="/docs" target="_blank" rel="noopener">Документация API {{ icon('arrow-square-out') }}</a></div></details>
+        </div>
+
+        <section class="panel editor-panel" aria-labelledby="letter-title">
+          <div class="panel-heading editor-heading"><div class="panel-title">{{ icon('envelope-simple') }}<h2 id="letter-title">Ваше письмо</h2></div><span id="block-count" class="count-badge">Нет блоков</span></div>
+          <div class="editor-tabbar"><div role="tablist" aria-label="Вид письма"><button id="tab-blocks" class="editor-tab" role="tab" aria-selected="true" aria-controls="editor-pane" tabindex="0">{{ icon('squares-four') }}Блоки письма</button><button id="tab-preview" class="editor-tab" role="tab" aria-selected="false" aria-controls="preview-section" tabindex="-1" disabled>{{ icon('eye') }}Предпросмотр</button></div><span id="draft-status" class="draft-status">Черновик</span></div>
+
+          <div id="editor-pane" role="tabpanel" aria-labelledby="tab-blocks">
+            <div id="empty" class="empty-state"><div class="empty-icon">{{ icon('envelope-simple') }}</div><h3>Здесь начнётся ваше письмо</h3><p>Добавьте исходный текст или загрузите пример.<br>Модель предложит структуру из редактируемых блоков.</p><div class="empty-types"><span>Заголовок</span><span>Текст</span><span>Список</span><span>Призыв к действию</span></div></div>
+            <div id="editor" hidden>
+              <div class="metadata">
+                <label for="subject">Тема<input id="subject" maxlength="200" placeholder="Тема письма"></label>
+                <label for="preheader">Прехедер<input id="preheader" maxlength="300" placeholder="Краткое описание рядом с темой"></label>
+                <div class="two"><label for="brand">Отправитель / бренд<input id="brand" value="Редакция" maxlength="100"></label><label for="theme">Оформление<select id="theme"><option value="university">Университет</option><option value="editorial">Редакционное</option></select></label></div>
+                <label for="unsubscribe">Ссылка отписки<input id="unsubscribe" type="url" placeholder="https://…"></label>
+              </div>
+              <div class="blocks-section"><div class="blocks-heading"><h3>Смысловые блоки</h3><span>Нажмите на блок, чтобы изменить</span></div><div id="blocks"></div><button id="add" class="add-block">{{ icon('plus') }}Добавить текстовый блок</button></div>
+            </div>
+          </div>
+
+          <div id="preview-section" role="tabpanel" aria-labelledby="tab-preview" hidden>
+            <div class="preview-toolbar"><div class="device-switch" role="group" aria-label="Размер предпросмотра"><button id="device-desktop" class="icon-button" aria-label="На компьютере" aria-pressed="true" title="На компьютере">{{ icon('desktop') }}</button><button id="device-mobile" class="icon-button" aria-label="На телефоне" aria-pressed="false" title="На телефоне">{{ icon('device-mobile') }}</button></div><span id="preview-status">Предпросмотр</span><button id="preview" class="text-button">Обновить предпросмотр</button></div>
+            <div id="preview-canvas" class="preview-canvas" data-device="desktop"><iframe id="frame" title="Предпросмотр письма" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe></div>
+            <p class="preview-note">Перед отправкой проверьте письмо в вашем почтовом сервисе.</p>
+          </div>
+
+          <div id="exports" class="export-actions" hidden><span class="export-label">Сохранить письмо</span><div class="export-buttons"><button id="json" class="button quiet" title="Скачать структуру блоков">JSON</button><button id="text" class="button quiet" title="Скачать текстовую версию">TXT</button><button id="html" class="button primary">{{ icon('download-simple') }}Скачать HTML</button></div></div>
+        </section>
+      </section>
+      <footer class="workspace-footer"><span>От текста к готовой рассылке</span><span>Проверяйте блоки перед экспортом.</span></footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>{{ icon('check') }}<span></span></div>
+
+  <template id="block-template">
+    <article class="block">
+      <div class="block-bar">
+        <span class="block-index" aria-hidden="true"></span>
+        <button class="block-toggle" aria-expanded="false"><span class="block-heading-line">{{ icon('text-align-left', 'block-type-icon') }}<span class="block-title"></span><span class="confidence"></span></span><span class="block-excerpt"></span></button>
+        <div class="block-actions"><button class="icon-button up" aria-label="Переместить выше" title="Переместить выше">{{ icon('arrow-up') }}</button><button class="icon-button down" aria-label="Переместить ниже" title="Переместить ниже">{{ icon('arrow-down') }}</button><button class="icon-button remove" aria-label="Удалить блок" title="Удалить блок">{{ icon('trash') }}</button></div>
+        <button class="icon-button expand-block" aria-label="Развернуть блок" aria-expanded="false">{{ icon('caret-down') }}</button>
+      </div>
+      <div class="block-content" hidden><label class="block-type-label">Тип блока<select class="block-type">{% for key, name in labels.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select></label><label class="block-text-label">Текст блока<textarea class="block-text" rows="4" maxlength="20000"></textarea></label></div>
+    </article>
+  </template>
+</body>
+</html>

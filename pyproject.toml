@@ -27,7 +27,7 @@ mailblocks = "mailblocks.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-mailblocks = ["templates/*.html", "static/*.css", "static/*.js"]
+mailblocks = ["templates/*.html", "static/*.css", "static/*.js", "static/*.svg", "static/*.txt", "static/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
