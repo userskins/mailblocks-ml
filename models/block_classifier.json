@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "selected_model": "char_nb",
+  "data_kind": "synthetic",
+  "data_sha256": "ce4c1a72b291dc7cbedc4b2a4ea2d56d99d0710698b92f2b67a3dbcc2006a24b",
+  "artifact_sha256": "1eb8b4aded006399cd983f5e9971432fcf3e2bad3fc4c65195dd2a060465b04b",
+  "runtime": {
+    "python": "3.11.16",
+    "platform": "Windows-10-10.0.26200-SP0",
+    "scikit-learn": "1.9.1",
+    "numpy": "2.4.6",
+    "joblib": "1.6.0"
+  }
+}

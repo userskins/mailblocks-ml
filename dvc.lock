@@ -1,0 +1,49 @@
+schema: '2.0'
+stages:
+  demo_data:
+    cmd: python scripts/make_demo_data.py
+    deps:
+    - path: scripts/make_demo_data.py
+      hash: md5
+      md5: ff6c1ab97541c890dcc3738b985f6254
+      size: 9405
+    outs:
+    - path: data/demo/blocks.jsonl
+      hash: md5
+      md5: 3db3bad16ad69ad42359205c22ce99a3
+      size: 139581
+  train:
+    cmd: python -m mailblocks.train --seed 42
+    deps:
+    - path: data/demo/blocks.jsonl
+      hash: md5
+      md5: 3db3bad16ad69ad42359205c22ce99a3
+      size: 139581
+    - path: src/mailblocks/schemas.py
+      hash: md5
+      md5: 61a63542af0fcc4b6b5a8e9deebc9d19
+      size: 2187
+    - path: src/mailblocks/train.py
+      hash: md5
+      md5: 4226047556472a3b15a081eb10922e5b
+      size: 9546
+    - path: uv.lock
+      hash: md5
+      md5: 26bff08ca1e19368fe9ff189984188a9
+      size: 864879
+    params:
+      params.json:
+        train.seed: 42
+    outs:
+    - path: models/block_classifier.joblib
+      hash: md5
+      md5: 05fd5bdc4dc750160e793a3a1de0870d
+      size: 79867
+    - path: models/block_classifier.json
+      hash: md5
+      md5: ffd95b82bcc256ae936e882da61eac22
+      size: 436
+    - path: reports/metrics.json
+      hash: md5
+      md5: 733b0ba16ab07c678d2759954baeb960
+      size: 26295

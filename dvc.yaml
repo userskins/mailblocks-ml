@@ -1,0 +1,27 @@
+vars:
+  - params.json
+stages:
+  demo_data:
+    cmd: python scripts/make_demo_data.py
+    deps:
+      - scripts/make_demo_data.py
+    outs:
+      - data/demo/blocks.jsonl:
+          cache: false
+  train:
+    cmd: python -m mailblocks.train --seed ${train.seed}
+    deps:
+      - data/demo/blocks.jsonl
+      - src/mailblocks/train.py
+      - src/mailblocks/schemas.py
+      - uv.lock
+    params:
+      - params.json:
+          - train.seed
+    outs:
+      - models/block_classifier.joblib
+      - models/block_classifier.json:
+          cache: false
+    metrics:
+      - reports/metrics.json:
+          cache: false

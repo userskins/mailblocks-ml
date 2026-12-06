@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.env
+models/*.joblib
+mlruns/
+mlartifacts/
+*.db
+outputs/
+data/private/
+.dvc/cache/
+.dvc/tmp/
+.ipynb_checkpoints/
+
