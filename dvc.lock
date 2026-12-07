@@ -19,14 +19,18 @@ stages:
       hash: md5
       md5: 3db3bad16ad69ad42359205c22ce99a3
       size: 139581
+    - path: src/mailblocks/experiment_report.py
+      hash: md5
+      md5: b4cd622f7d90171cb8cd4def33223085
+      size: 4754
     - path: src/mailblocks/schemas.py
       hash: md5
-      md5: 5d97a6b4e520cbcbaa27ddf1dcf52153
-      size: 6329
+      md5: d99f2c2727753554d24610e22e9be873
+      size: 6542
     - path: src/mailblocks/train.py
       hash: md5
-      md5: 4226047556472a3b15a081eb10922e5b
-      size: 9546
+      md5: ce56773fa7cc50120ea9d51099d20e3e
+      size: 13376
     - path: uv.lock
       hash: md5
       md5: 795f1e95a391d7e3530ee106f5f790b0
@@ -37,13 +41,21 @@ stages:
     outs:
     - path: models/block_classifier.joblib
       hash: md5
-      md5: 05fd5bdc4dc750160e793a3a1de0870d
-      size: 79867
+      md5: 9f2370b321c15684b4c6dd5c93bfeb8d
+      size: 120118
     - path: models/block_classifier.json
       hash: md5
-      md5: ffd95b82bcc256ae936e882da61eac22
+      md5: 5d2165facce0bd2740271d4d844e514a
       size: 436
+    - path: reports/comparison.csv
+      hash: md5
+      md5: 43320666e8cc47c17af32c3ea0425182
+      size: 593
+    - path: reports/experiments.md
+      hash: md5
+      md5: 96a6842897164d6d19ee212a999b87df
+      size: 3191
     - path: reports/metrics.json
       hash: md5
-      md5: b627fbbf4ca7d5ca3ad11c8f5f176fe1
-      size: 26296
+      md5: ec33fd64e99ea06dd4c98301b44dd1df
+      size: 137082

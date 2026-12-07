@@ -492,17 +492,7 @@ $("library-dialog").addEventListener("click", (event) => {
   if (event.target === $("library-dialog")) $("library-dialog").close();
 });
 $("new-draft").onclick = () =>
-  guarded(() =>
-    loadDraft({
-      draft: {
-        subject: "Новая рассылка",
-        preheader: "",
-        brand: $("brand").value,
-        blocks: [newBlock("heading")],
-      },
-      warnings: [],
-    }),
-  );
+  guarded(async () => loadDraft(await api("/api/new-draft", {})));
 $("reference").onclick = () =>
   guarded(async () => {
     $("reference").disabled = true;
@@ -606,22 +596,39 @@ $("insert-catalog").onclick = () =>
     const after = insertAfter;
     $("library-dialog").close();
     const block = structuredClone(entry.block);
-    if (!hasDraft)
-      await loadDraft({
-        draft: {
-          subject: "Новая рассылка",
-          preheader: "",
-          brand: "Школа дизайна НИУ ВШЭ",
-          blocks: [block],
-        },
-        warnings: [],
-      });
-    else {
+    if (!hasDraft) await loadDraft(await api("/api/new-draft", {}));
+    {
+      const shellCategory = ["Шапки", "Подвалы"].includes(entry.category);
+      if (shellCategory) {
+        const ids = new Set(
+          catalogEntries
+            .filter((e) => e.category === entry.category)
+            .map((e) => e.id),
+        );
+        for (const existing of [...$("blocks").children]) {
+          if (
+            ids.has(existing.blockData.catalog_id) ||
+            (entry.category === "Шапки" && existing.blockData.type === "banner")
+          )
+            existing.remove();
+        }
+      }
       if ($("blocks").children.length >= 150)
         throw new Error("Максимум 150 блоков.");
       const item = addBlock(block, true);
-      if (after?.isConnected) after.after(item);
-      else if (entry.category === "Шапки") $("blocks").prepend(item);
+      if (entry.category === "Шапки") $("blocks").prepend(item);
+      else if (entry.category === "Подвалы") $("blocks").append(item);
+      else if (
+        after?.isConnected &&
+        !/^shd-0(?:2[5-9]|3[0-6])$/.test(after.blockData.catalog_id || "")
+      )
+        after.after(item);
+      else {
+        const footer = [...$("blocks").children].find((node) =>
+          /^shd-0(?:2[5-9]|3[0-6])$/.test(node.blockData.catalog_id || ""),
+        );
+        if (footer) footer.before(item);
+      }
       updateCount();
       invalidate();
       await showTab("blocks");

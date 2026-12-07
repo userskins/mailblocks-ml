@@ -13,6 +13,8 @@ from mailblocks.importer import import_email
 from mailblocks.predict import Predictor
 from mailblocks.render import draft_warnings, render_email
 from mailblocks.schemas import BLOCK_NAMES, ComposeRequest, Draft, ImportRequest
+from mailblocks.school_shell import new_school_draft
+from mailblocks.spacing import plan_spacing
 
 PACKAGE = Path(__file__).parent
 
@@ -33,8 +35,14 @@ def create_app(model_path: Path | None = None) -> FastAPI:
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
+        asset_version = max(
+            (PACKAGE / "static" / name).stat().st_mtime_ns
+            for name in ("app.css", "app.js", "block-editor.js", "purify.min.js")
+        )
         return templates.TemplateResponse(
-            request=request, name="index.html", context={"labels": BLOCK_NAMES}
+            request=request,
+            name="index.html",
+            context={"labels": BLOCK_NAMES, "asset_version": asset_version},
         )
 
     @app.get("/health")
@@ -57,10 +65,15 @@ def create_app(model_path: Path | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
+    @app.post("/api/new-draft")
+    def new_draft():
+        return new_school_draft()
+
     @app.post("/api/render")
     def render(payload: Draft):
         result = render_email(payload)
         result["warnings"] = draft_warnings(payload)
+        result["layout_audit"] = plan_spacing(payload.blocks)
         return result
 
     def reference_path():

@@ -12,10 +12,11 @@ from sklearn.dummy import DummyClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
-from sklearn.model_selection import GroupShuffleSplit
+from sklearn.model_selection import GroupKFold, GroupShuffleSplit
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import Pipeline
 
+from mailblocks.experiment_report import write_experiment_report
 from mailblocks.schemas import LABELS
 
 
@@ -63,7 +64,7 @@ def split_data(rows: list[dict], seed: int) -> dict[str, np.ndarray]:
 
 
 def candidates(seed: int) -> dict[str, Pipeline]:
-    return {
+    models = {
         "dummy": Pipeline(
             [("tfidf", TfidfVectorizer()), ("clf", DummyClassifier(strategy="most_frequent"))]
         ),
@@ -85,6 +86,12 @@ def candidates(seed: int) -> dict[str, Pipeline]:
             ]
         ),
     }
+    from sklearn.base import clone
+
+    models["word_unigram"] = clone(models["word_logreg"]).set_params(tfidf__ngram_range=(1, 1))
+    models["word_logreg_c1"] = clone(models["word_logreg"]).set_params(clf__C=1.0)
+    models["char_nb_alpha1"] = clone(models["char_nb"]).set_params(clf__alpha=1.0)
+    return models
 
 
 def score(y_true, y_pred) -> dict:
@@ -107,21 +114,50 @@ def train(
     splits = split_data(rows, seed)
     x = np.array([r["text"] for r in rows])
     y = np.array([r["label"] for r in rows])
-    train_i, val_i, test_i = (splits[k] for k in ("train", "validation", "test"))
+    development = np.sort(np.concatenate([splits["train"], splits["validation"]]))
+    test_i = splits["test"]
+    groups = np.array([r["group_id"] for r in rows])
+    folds = []
+    for fit, validation in GroupKFold(n_splits=3).split(
+        x[development], y[development], groups[development]
+    ):
+        fit_i, val_i = development[fit], development[validation]
+        if set(y[fit_i]) != set(LABELS) or set(y[val_i]) != set(LABELS):
+            raise ValueError("Every CV fold must contain all classes; add complete groups")
+        folds.append((fit_i, val_i))
     experiments = {}
-    fitted = candidates(seed)
-    for name, pipeline in fitted.items():
-        started = time.perf_counter()
-        pipeline.fit(x[train_i], y[train_i])
+    from sklearn.base import clone
+
+    for name, prototype in candidates(seed).items():
+        fold_results, out_of_fold = [], np.empty(len(rows), dtype=object)
+        for fold_index, (fit_i, val_i) in enumerate(folds):
+            pipeline = clone(prototype)
+            started = time.perf_counter()
+            pipeline.fit(x[fit_i], y[fit_i])
+            predictions = pipeline.predict(x[val_i])
+            out_of_fold[val_i] = predictions
+            fold_results.append(
+                {
+                    "fold": fold_index,
+                    "validation": score(y[val_i], predictions),
+                    "fit_seconds": time.perf_counter() - started,
+                }
+            )
+        f1_values = [f["validation"]["macro_f1"] for f in fold_results]
         experiments[name] = {
-            "validation": score(y[val_i], pipeline.predict(x[val_i])),
-            "fit_seconds": time.perf_counter() - started,
-            "parameters": {k: str(v) for k, v in pipeline.get_params().items() if "__" in k},
+            "validation": score(y[development], out_of_fold[development].tolist()),
+            "cv_macro_f1_mean": float(np.mean(f1_values)),
+            "cv_macro_f1_std": float(np.std(f1_values)),
+            "folds": fold_results,
+            "fit_seconds": sum(f["fit_seconds"] for f in fold_results),
+            "parameters": {k: str(v) for k, v in prototype.get_params().items() if "__" in k},
         }
-    winner = max(experiments, key=lambda n: experiments[n]["validation"]["macro_f1"])
-    selected = fitted[winner]
-    # Test is inspected only after model selection. No refit on validation or test.
-    test_metrics = score(y[test_i], selected.predict(x[test_i]))
+    winner = max(experiments, key=lambda n: experiments[n]["cv_macro_f1_mean"])
+    selected = candidates(seed)[winner]
+    # Freeze selection before test; refit only on development groups.
+    selected.fit(x[development], y[development])
+    test_predictions = selected.predict(x[test_i])
+    test_metrics = score(y[test_i], test_predictions)
     selected.predict_proba([x[test_i[0]]])  # warm-up excluded
     latencies = []
     for _ in range(50):
@@ -136,7 +172,7 @@ def train(
         "synthetic" if all(r["provenance"] == "synthetic" for r in rows) else "human_or_mixed"
     )
     result = {
-        "schema_version": 1,
+        "schema_version": 2,
         "selected_model": winner,
         "seed": seed,
         "data_kind": data_kind,
@@ -144,6 +180,41 @@ def train(
         "artifact_sha256": sha,
         "labels": list(LABELS),
         "experiments": experiments,
+        "protocol": {
+            "selection_metric": "cv_macro_f1_mean",
+            "cv": "GroupKFold",
+            "n_splits": 3,
+            "test_size_groups": 0.20,
+            "refit": "all development groups after selection; test excluded",
+            "tie_break": "first candidate in declared order",
+            "std": "population standard deviation across three folds; not a confidence interval",
+            "series": {
+                "S1_algorithm": ["dummy", "word_logreg", "char_nb"],
+                "S2_word_ngrams": ["word_unigram", "word_logreg"],
+                "S3_hyperparameters": [
+                    "word_logreg_c1",
+                    "word_logreg",
+                    "char_nb_alpha1",
+                    "char_nb",
+                ],
+            },
+            "folds": [
+                {
+                    "fold": i,
+                    "train_groups": sorted(set(groups[a])),
+                    "validation_groups": sorted(set(groups[b])),
+                    "train_ids": [rows[j]["id"] for j in a],
+                    "validation_ids": [rows[j]["id"] for j in b],
+                }
+                for i, (a, b) in enumerate(folds)
+            ],
+        },
+        "dataset": {
+            "rows": len(rows),
+            "campaigns": len({r["campaign_id"] for r in rows}),
+            "groups": len(set(groups)),
+            "class_counts": {label: int(sum(y == label)) for label in LABELS},
+        },
         "test": test_metrics,
         "splits": {
             name: {
@@ -151,8 +222,17 @@ def train(
                 "groups": sorted({rows[i]["group_id"] for i in indices}),
                 "ids": [rows[i]["id"] for i in indices],
             }
-            for name, indices in splits.items()
+            for name, indices in {"development": development, "test": test_i}.items()
         },
+        "test_predictions": [
+            {
+                "id": rows[j]["id"],
+                "group_id": rows[j]["group_id"],
+                "true": rows[j]["label"],
+                "predicted": str(pred),
+            }
+            for j, pred in zip(test_i, test_predictions)
+        ],
         "runtime": {
             "python": platform.python_version(),
             "platform": platform.platform(),
@@ -174,6 +254,7 @@ def train(
         ],
     }
     report.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_experiment_report(result, report.parent)
     metadata = {
         k: result[k]
         for k in (
@@ -204,6 +285,9 @@ def train(
                     }
                 )
                 mlflow.log_metric("validation_macro_f1", experiment["validation"]["macro_f1"])
+                mlflow.log_metric("cv_macro_f1_mean", experiment["cv_macro_f1_mean"])
+                mlflow.log_metric("cv_macro_f1_std", experiment["cv_macro_f1_std"])
+                mlflow.log_dict(experiment, "cross_validation.json")
                 mlflow.log_metric("fit_seconds", experiment["fit_seconds"])
                 if name == winner:
                     mlflow.set_tag("selected", "true")

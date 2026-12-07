@@ -1,9 +1,9 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "selected_model": "char_nb",
   "data_kind": "synthetic",
   "data_sha256": "ce4c1a72b291dc7cbedc4b2a4ea2d56d99d0710698b92f2b67a3dbcc2006a24b",
-  "artifact_sha256": "1eb8b4aded006399cd983f5e9971432fcf3e2bad3fc4c65195dd2a060465b04b",
+  "artifact_sha256": "377dd29e357228c72fa7b9ed31fe0d7ded6852fa9f7164b1215050ef8d3bec67",
   "runtime": {
     "python": "3.11.16",
     "platform": "Windows-10-10.0.26200-SP0",

@@ -428,6 +428,7 @@ window.MailBlocksEditor = class {
         s[key] ?? val,
         (v) => {
           s[key] = Number(v);
+          if (key !== "padding_x") block.spacing_mode = "original";
           commit();
         },
         "number",
@@ -775,6 +776,43 @@ window.MailBlocksEditor = class {
       }
       this.styleFields(body, block, commit);
     }
+    const gapField = this.el(
+      "label",
+      { className: "block-field" },
+      "Расстояние от предыдущего блока",
+    );
+    const gap = this.el("select", {
+      ariaLabel: "Расстояние от предыдущего блока",
+    });
+    gap.append(new Option("По правилам Школы дизайна", "auto"));
+    for (const px of [0, 10, 15, 25, 35])
+      gap.append(new Option(px + " px", String(px)));
+    gap.append(new Option("Сохранить отступы исходного блока", "original"));
+    gap.value =
+      block.spacing_mode === "original"
+        ? "original"
+        : String(block.gap_before_px ?? "auto");
+    const adjustableCatalogIds = [
+      4, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+    ];
+    if (
+      block.type === "layout" &&
+      !adjustableCatalogIds.includes(Number(block.catalog_id?.slice(-3)))
+    ) {
+      gap.value = "original";
+      gap.disabled = true;
+      gap.title =
+        "Геометрия фирменной шапки, подвала или импортированного HTML сохраняется";
+    }
+    gap.onchange = () => {
+      block.spacing_mode = gap.value === "original" ? "original" : "school";
+      block.gap_before_px = ["original", "auto"].includes(gap.value)
+        ? null
+        : Number(gap.value);
+      commit();
+    };
+    gapField.append(gap);
+    body.append(gapField);
     const actions = this.el("div", { className: "block-secondary-actions" });
     this.button(
       actions,

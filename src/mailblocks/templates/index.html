@@ -10,10 +10,10 @@
   <title>MailBlocks ML · Редактор рассылок</title>
   <script>try { const mode = localStorage.getItem('mailblocks-color-mode'); if (mode === 'light' || mode === 'dark') document.documentElement.dataset.colorMode = mode; } catch {}</script>
   <link rel="preload" href="/static/fonts/GolosText.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="/static/app.css">
-  <script src="/static/purify.min.js" defer></script>
-  <script src="/static/block-editor.js" defer></script>
-  <script src="/static/app.js" defer></script>
+  <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+  <script src="/static/purify.min.js?v={{ asset_version }}" defer></script>
+  <script src="/static/block-editor.js?v={{ asset_version }}" defer></script>
+  <script src="/static/app.js?v={{ asset_version }}" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#workspace">Перейти к редактору</a>

@@ -14,17 +14,23 @@ from mailblocks.train import load_data, split_data
 
 def test_group_splits_and_no_test_selection(model_bundle):
     _, report = model_bundle
-    train, val, test = (
-        set(report["splits"][key]["groups"]) for key in ("train", "validation", "test")
-    )
-    assert not train & val and not train & test and not val & test
+    development, test = (set(report["splits"][key]["groups"]) for key in ("development", "test"))
+    assert not development & test
+    validation_ids = []
+    for fold in report["protocol"]["folds"]:
+        train, val = set(fold["train_groups"]), set(fold["validation_groups"])
+        assert not train & val and not (train | val) & test
+        assert train | val == development
+        validation_ids.extend(fold["validation_ids"])
+    assert sorted(validation_ids) == sorted(report["splits"]["development"]["ids"])
     assert report["data_kind"] == "synthetic"
-    best = max(
-        report["experiments"], key=lambda k: report["experiments"][k]["validation"]["macro_f1"]
-    )
+    best = max(report["experiments"], key=lambda k: report["experiments"][k]["cv_macro_f1_mean"])
     assert report["selected_model"] == best
     assert report["test"]["macro_f1"] >= 0
     assert all("test" not in result for result in report["experiments"].values())
+    assert len(report["experiments"]) == 6
+    assert all(len(e["folds"]) == 3 for e in report["experiments"].values())
+    assert len(report["test_predictions"]) == report["splits"]["test"]["rows"]
 
 
 def test_composition_preserves_every_paragraph_and_order(model_bundle):
@@ -32,8 +38,9 @@ def test_composition_preserves_every_paragraph_and_order(model_bundle):
     source = "Точный заголовок\n\n15 декабря, 18:00 МСК. Цена 700 ₽.\n\nЗапись: https://example.org/a?x=1&y=2"
     response = Predictor(model).compose(ComposeRequest(source=source))
     draft = Draft.model_validate(response["draft"])
-    assert [b.text for b in draft.blocks] == segment(source)
-    assert [b.source_index for b in draft.blocks] == [0, 1, 2]
+    content = [b for b in draft.blocks if b.source_index is not None]
+    assert [b.text for b in content] == segment(source)
+    assert [b.source_index for b in content] == [0, 1, 2]
     rendered = render_email(draft)
     assert "700 ₽" in rendered["html"] and "18:00 МСК" in rendered["text"]
     assert 'href="https://example.org/a?x=1&amp;y=2"' in rendered["html"]
@@ -73,14 +80,14 @@ def test_api_compose_edit_render_and_health(model_bundle):
         )
         assert response.status_code == 200
         draft = response.json()["draft"]
-        draft["blocks"][0]["type"] = "heading"
-        draft["blocks"][0]["text"] = "Изменённый заголовок"
+        draft["blocks"][1]["type"] = "heading"
+        draft["blocks"][1]["text"] = "Изменённый заголовок"
         draft["unsubscribe_url"] = "https://example.org/unsubscribe"
         output = client.post("/api/render", json=draft)
         assert output.status_code == 200
         assert "Изменённый заголовок" in output.json()["html"]
         assert "Отписаться" in output.json()["html"]
-        assert output.json()["warnings"] == []
+        assert not any("Добавьте ссылку отписки" in w for w in output.json()["warnings"])
         assert client.post("/api/compose", json={"source": "   "}).status_code == 422
         assert client.post("/api/compose", json={"source": "a" * 20001}).status_code == 422
         assert (

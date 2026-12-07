@@ -40,6 +40,7 @@ TAGS = {
     "hr",
 }
 STYLES = {
+    "list-style-type",
     "color",
     "background-color",
     "font-family",

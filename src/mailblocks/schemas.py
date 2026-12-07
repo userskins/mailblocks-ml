@@ -77,6 +77,9 @@ class SocialLink(BaseModel):
 
 class Block(BaseModel):
     type: BlockType
+    role: Literal["content", "event_facts", "digest_heading", "reminder_heading"] = "content"
+    spacing_mode: Literal["school", "original"] = "school"
+    gap_before_px: Literal[0, 10, 15, 25, 35] | None = None
     text: str = Field(default="", max_length=20000)
     rich_html: str | None = Field(default=None, max_length=80000)
     layout_html: str | None = Field(default=None, max_length=6000000)

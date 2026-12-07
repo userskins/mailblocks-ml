@@ -69,7 +69,12 @@ def import_email(request: ImportRequest) -> dict:
             name = text[:90]
         blocks.append(
             Block(
-                type="layout", name=name, text=text[:20000], layout_html=cleaned, source_index=index
+                type="layout",
+                name=name,
+                text=text[:20000],
+                layout_html=cleaned,
+                source_index=index,
+                spacing_mode="original",
             )
         )
     if not blocks:

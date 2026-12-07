@@ -7,6 +7,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from mailblocks.media import safe_link
 from mailblocks.richtext import sanitize_html, text_content
 from mailblocks.schemas import Draft
+from mailblocks.spacing import normalize_content_layout, plan_spacing
 
 URL = re.compile(r"https?://[^\s<>\"']+")
 ENV = Environment(
@@ -47,7 +48,7 @@ def render_email(draft: Draft) -> dict[str, str]:
     theme = SCHOOL_STYLE
     design = True
     blocks, plain_parts = [], []
-    for block in draft.blocks:
+    for block, spacing in zip(draft.blocks, plan_spacing(draft.blocks)):
         style = block.style
         body = sanitize_html(block.rich_html) if block.rich_html else linkify(block.text)
         if block.type == "heading" and not block.rich_html:
@@ -87,20 +88,26 @@ def render_email(draft: Draft) -> dict[str, str]:
                 "block": block,
                 "type": block.type,
                 "html": body,
-                "layout": resolve_layout(block.layout_html, draft.unsubscribe_url)
+                "spacing": spacing,
+                "layout": resolve_layout(
+                    normalize_content_layout(block.layout_html, spacing["top"], spacing["bottom"])
+                    if spacing["controlled"]
+                    else block.layout_html,
+                    draft.unsubscribe_url,
+                )
                 if block.layout_html
                 else None,
                 "items": items,
                 "lead": lead,
                 "font_size": font_size,
-                "line_height": round(font_size * (1.12 if block.type == "heading" else 1.5)),
+                "line_height": round(font_size * 1.12) if block.type == "heading" else 21,
                 "background": style.background
                 or ("#000001" if footer or block.type == "banner" and design else "#ffffff"),
                 "color": style.color or ("#fffffe" if footer else theme["text"]),
                 "button_background": style.button_background or theme["accent"],
                 "button_color": style.button_color or "#ffffff",
                 "button_url": button_url,
-                "button_label": button_label,
+                "button_label": button_label.upper(),
                 "ruled_heading": design and block.type == "heading" and not is_title,
             }
         )
@@ -113,8 +120,20 @@ def render_email(draft: Draft) -> dict[str, str]:
             if block.link_url and block.link_url not in block.text:
                 plain_parts.append(block.link_url)
             plain_parts.extend(f"{link.label}: {link.url}" for link in block.social_links)
+    from bs4 import BeautifulSoup
+
+    has_catalog_unsubscribe = any(
+        BeautifulSoup(b.layout_html or "", "html.parser").select_one(
+            'a[data-mb-unsubscribe="true"]'
+        )
+        for b in draft.blocks
+    )
     rendered = ENV.get_template("email.html").render(
-        draft=draft, blocks=blocks, theme=theme, design=design
+        draft=draft,
+        blocks=blocks,
+        theme=theme,
+        design=design,
+        has_catalog_unsubscribe=has_catalog_unsubscribe,
     )
     plain = draft.subject + "\n\n" + "\n\n".join(p for p in plain_parts if p)
     if draft.unsubscribe_url:
@@ -144,7 +163,7 @@ def draft_warnings(draft: Draft) -> list[str]:
                 warnings.append(f"Блок {i}: у одной из кнопок или ссылок не указан адрес.")
         if block.type in {"image", "banner"} and not block.image_url:
             warnings.append(f"Блок {i}: добавьте изображение.")
-        if block.type == "button" and not block.link_url:
+        if block.type in {"button", "cta"} and not block.link_url and not URL.search(block.text):
             warnings.append(f"Блок {i}: у кнопки нет ссылки.")
         if block.type == "social" and not block.social_links:
             warnings.append(f"Блок {i}: добавьте ссылки на соцсети.")

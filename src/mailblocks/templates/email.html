@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><title>{{ draft.subject }}</title>
 <style>
-table{border-collapse:collapse}img{border:0;outline:0;max-width:100%;height:auto}.email-rich p{margin:0 0 12px}.email-rich a{color:inherit}
+table{border-collapse:collapse}img{border:0;outline:0;max-width:100%;height:auto}.email-rich p{margin:0 0 10px}.email-rich p:last-child{margin-bottom:0}.email-rich ul,.email-rich ol{margin:0;padding-left:22px}.email-rich a{color:inherit}
 @media screen and (max-width:600px){
 .email-container,.em-narrow-table{width:100%!important;max-width:600px!important;min-width:0!important}
 .em-mob-width-100perc{width:100%!important;max-width:100%!important;min-width:0!important}
@@ -21,25 +21,25 @@ table{border-collapse:collapse}img{border:0;outline:0;max-width:100%;height:auto
 <table role="presentation" class="email-container" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff">
 {% if not design %}<tr><td style="padding:24px 25px;border-top:5px solid {{ theme.accent }};font-size:14px;font-weight:bold;color:{{ theme.accent }}">{{ draft.brand }}</td></tr>{% endif %}
 {% for entry in blocks %}{% set b = entry.block %}
-{% if entry.type == 'layout' %}<tr><td style="padding:0">{{ entry.layout | safe }}</td></tr>
+{% if entry.type == 'layout' %}<tr><td style="padding:{{ entry.spacing.wrapper_top }}px 0 0">{{ entry.layout | safe }}</td></tr>
 {% elif entry.type == 'spacer' %}<tr><td height="{{ b.height }}" style="height:{{ b.height }}px;line-height:{{ b.height }}px;font-size:1px;background:{{ entry.background }}">&nbsp;</td></tr>
 {% else %}
-<tr><td align="{{ b.style.align }}" bgcolor="{{ entry.background }}" {% if b.background_image_url %}background="{{ b.background_image_url }}"{% endif %} style="padding:{{ b.style.padding_top }}px {{ b.style.padding_x }}px {{ b.style.padding_bottom }}px;background-color:{{ entry.background }};color:{{ entry.color }};font-size:{{ entry.font_size }}px;line-height:{{ entry.line_height }}px;text-align:{{ b.style.align }};overflow-wrap:anywhere">
+<tr><td data-mb-block="{{ loop.index }}" data-mb-gap="{{ entry.spacing.requested_gap_px if entry.spacing.controlled else 'original' }}" align="{{ b.style.align }}" bgcolor="{{ entry.background }}" {% if b.background_image_url %}background="{{ b.background_image_url }}"{% endif %} style="padding:{{ entry.spacing.top if entry.spacing.controlled else b.style.padding_top }}px {{ b.style.padding_x }}px {{ entry.spacing.bottom if entry.spacing.controlled else b.style.padding_bottom }}px;background-color:{{ entry.background }};color:{{ entry.color }};font-size:{{ entry.font_size }}px;line-height:{{ entry.line_height }}px;text-align:{{ b.style.align }};overflow-wrap:anywhere">
 {% if entry.type == 'heading' %}
 <div {% if b.style.heading_level == 'title' %}class="email-title"{% endif %} style="font-size:{{ entry.font_size }}px;line-height:{{ entry.line_height }}px;font-weight:400;{% if entry.ruled_heading %}border-top:2px solid {{ entry.color }};border-bottom:2px solid {{ entry.color }};padding:10px 0;{% endif %}">{{ entry.html | safe }}</div>
 {% elif entry.type in ['image','banner'] %}
 {% if b.image_url %}{% if b.link_url %}<a href="{{ b.link_url }}" target="_blank">{% endif %}<img src="{{ b.image_url }}" alt="{{ b.image_alt }}" width="{{ b.image_width }}" border="0" style="display:block;width:100%;max-width:{{ b.image_width }}px;height:auto;margin:{% if b.style.align == 'center' %}0 auto{% elif b.style.align == 'right' %}0 0 0 auto{% else %}0{% endif %}">{% if b.link_url %}</a>{% endif %}{% else %}<div style="padding:35px 20px;border:1px dashed #888888;color:#888888">Добавьте изображение</div>{% endif %}
 {% if b.text %}<div style="margin-top:10px">{{ entry.html | safe }}</div>{% endif %}
 {% elif entry.type in ['button','cta'] %}
-<table role="presentation" cellpadding="0" cellspacing="0" width="{{ b.style.button_width }}" style="width:{{ b.style.button_width }}px;max-width:100%;{% if b.style.align == 'center' %}margin:0 auto{% endif %}"><tr><td align="center" bgcolor="{{ entry.button_background }}" style="background:{{ entry.button_background }};border-radius:{{ b.style.button_radius }}px">
+<table role="presentation" cellpadding="0" cellspacing="0" width="{{ b.style.button_width }}" style="width:{{ b.style.button_width }}px;max-width:100%;{% if b.style.align == 'center' %}margin:0 auto{% endif %}"><tr><td align="center" bgcolor="{{ entry.button_background }}" style="background:{{ entry.button_background }};border-radius:{{ b.style.button_radius }}px;{% if entry.button_background == '#ffffff' %}outline:2px solid #202020;outline-offset:-2px;{% endif %}">
 {% if entry.button_url %}<a href="{{ entry.button_url }}" target="_blank" style="display:block;padding:15px 18px;font-size:16px;line-height:19px;font-weight:700;color:{{ entry.button_color }};text-decoration:none;border-radius:{{ b.style.button_radius }}px">{{ entry.button_label }}</a>
-{% else %}<span style="display:block;padding:15px 18px;font-size:16px;line-height:19px;font-weight:700;color:{{ entry.button_color }}">{{ entry.button_label }}</span>{% endif %}
+{% else %}<span aria-disabled="true" style="display:block;padding:15px 18px;font-size:16px;line-height:19px;font-weight:700;color:{{ entry.button_color }}">{{ entry.button_label }}</span>{% endif %}
 </td></tr></table>
 {% elif entry.type == 'divider' %}<div style="border-top:2px solid {{ entry.color }};font-size:0;line-height:0">&nbsp;</div>
 {% elif entry.type == 'social' %}<table role="presentation" cellpadding="0" cellspacing="0" style="{% if b.style.align == 'center' %}margin:0 auto{% endif %}"><tr>{% for link in b.social_links %}<td style="padding:0 12px 0 0"><a href="{{ link.url }}" style="color:{{ entry.color }};font-size:14px">{% if link.image_url %}<img src="{{ link.image_url }}" alt="{{ link.label }}" width="40" style="display:block;width:40px;height:auto">{% else %}{{ link.label }}{% endif %}</a></td>{% endfor %}</tr></table>
-{% elif entry.type == 'list' and entry['items'] is not none %}{{ entry.lead | safe }}<ul style="margin:0;padding-left:22px">{% for item in entry['items'] %}<li style="padding:3px 0">{{ item | safe }}</li>{% endfor %}</ul>
+{% elif entry.type == 'list' and entry['items'] is not none %}{{ entry.lead | safe }}<ul style="margin:0;padding-left:22px;list-style-type:disc">{% for item in entry['items'] %}<li style="padding:{{ 0 if loop.first else 3 }}px 0 {{ 0 if loop.last else 3 }}px">{{ item | safe }}</li>{% endfor %}</ul>
 {% else %}<div class="email-rich">{{ entry.html | safe }}</div>{% endif %}
 </td></tr>{% endif %}
 {% endfor %}
-{% if draft.unsubscribe_url %}<tr><td bgcolor="{% if design %}#000001{% else %}#ffffff{% endif %}" style="padding:22px 25px;font-size:12px;line-height:18px;color:{% if design %}#fffffe{% else %}#666d78{% endif %}"><a href="{{ draft.unsubscribe_url }}" style="color:inherit;text-decoration:underline">Отписаться от рассылки</a></td></tr>{% endif %}
+{% if draft.unsubscribe_url and not has_catalog_unsubscribe %}<tr><td bgcolor="{% if design %}#000001{% else %}#ffffff{% endif %}" style="padding:22px 25px;font-size:12px;line-height:18px;color:{% if design %}#fffffe{% else %}#666d78{% endif %}"><a href="{{ draft.unsubscribe_url }}" style="color:inherit;text-decoration:underline">Отписаться от рассылки</a></td></tr>{% endif %}
 </table></td></tr></table></body></html>

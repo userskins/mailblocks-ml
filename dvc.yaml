@@ -13,15 +13,20 @@ stages:
     deps:
       - data/demo/blocks.jsonl
       - src/mailblocks/train.py
+      - src/mailblocks/experiment_report.py
       - src/mailblocks/schemas.py
       - uv.lock
     params:
       - params.json:
           - train.seed
+    metrics:
+      - reports/metrics.json:
+          cache: false
     outs:
       - models/block_classifier.joblib
       - models/block_classifier.json:
           cache: false
-    metrics:
-      - reports/metrics.json:
+      - reports/comparison.csv:
+          cache: false
+      - reports/experiments.md:
           cache: false

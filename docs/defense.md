@@ -14,8 +14,9 @@
 | Данные | Генератор демонстрационного корпуса, схема, проверки дубликатов | data/, make_demo_data.py |
 | Воспроизводимость | Зависимости, seed, хеши, групповые выборки, DVC | uv.lock, dvc.yaml, metrics.json |
 | Разработка моделей | Dummy, TF-IDF + Logistic Regression, TF-IDF + Naive Bayes | train.py |
-| Оценка | Validation для выбора, test для финальной оценки, ошибки по классам | metrics.json, MODEL_CARD.md |
-| Эксперименты | JSON-отчёт, подключаемая регистрация MLflow | train.py, MLflow UI |
+| Оценка | 3 групповых CV-фолда, refit на development, отдельный test, ошибки по классам | reports/experiments.md, MODEL_CARD.md |
+| Эксперименты | 3 серии, 6 конфигураций, 18 обучений, среднее/SD, CSV и JSON, MLflow | docs/experiments.md, train.py |
+| Вёрстка | 38 блоков, интервалы без удвоения, event facts, кнопки | docs/layout-rules.md, редактор |
 | Внедрение | Модель загружается в FastAPI, используется редактором | app.py, predict.py |
 | Подготовка к развёртыванию | Dockerfile и автоматические проверки | Dockerfile, ci.yml |
 

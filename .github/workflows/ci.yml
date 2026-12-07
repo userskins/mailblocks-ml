@@ -18,4 +18,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: training-report
-          path: reports/metrics.json
+          path: reports/

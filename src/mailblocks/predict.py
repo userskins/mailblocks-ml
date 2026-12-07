@@ -1,11 +1,14 @@
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import joblib
 
 from mailblocks.brief import parse_brief
+from mailblocks.render import linkify
 from mailblocks.schemas import Block, ComposeRequest, Draft
+from mailblocks.school_shell import with_school_shell
 
 
 class Predictor:
@@ -47,7 +50,27 @@ class Predictor:
         first_heading = next((b for b in blocks if b.type == "heading"), None)
         if first_heading:
             first_heading.style.heading_level = "title"
+        greeting = next(
+            (
+                b
+                for b in blocks
+                if re.match(
+                    r"^(?:Привет|Здравствуйте|Добрый день|Друзья|Коллеги)[,!]", b.text, re.I
+                )
+            ),
+            None,
+        )
+        if greeting and greeting.type not in {"layout", "button", "cta"}:
+            end = greeting.text.find("!") + 1
+            if end:
+                greeting.rich_html = (
+                    "<strong>"
+                    + linkify(greeting.text[:end])
+                    + "</strong>"
+                    + linkify(greeting.text[end:])
+                )
         intros = [b.text for b in blocks if b.type == "intro"]
+        blocks, shell_warnings = with_school_shell(blocks)
         draft = Draft(
             subject=metadata.get("subject", headings[0] if headings else "Черновик рассылки")[:200],
             preheader=metadata.get("preheader", intros[0] if intros else "")[:300],
@@ -55,7 +78,7 @@ class Predictor:
             source_text=request.source,
             blocks=blocks,
         )
-        warnings = []
+        warnings = shell_warnings
         if text_items and self.metadata.get("data_kind") == "synthetic":
             warnings.append(
                 "Модель обучена на синтетическом учебном корпусе. Проверьте типы текстовых блоков."
